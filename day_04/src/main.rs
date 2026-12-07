@@ -1,48 +1,61 @@
-use std::{fs, iter::zip};
+use std::fs;
 
 const COLORS: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
 
-fn working_instructions(barcode: &str, instructions: &str) -> bool {
-    let extended: String =
-        (instructions.repeat(barcode.len() / instructions.len() + 1))[0..barcode.len()].to_string();
-    for (b, i) in zip(barcode.chars(), extended.chars()) {
-        if b != i && b != '?' {
-            return false;
-        }
-    }
-    return true;
-}
-
-fn min_instructions(barcode: &str, prefix: &str) -> i32 {
-    // println!("Checking prefix '{}' for '{}'", prefix, barcode);
-    if prefix.len() > 0 && working_instructions(barcode, prefix) {
-        // println!("{} works!", prefix);
-        return prefix.len() as i32;
-    }
-    let next = barcode.as_bytes()[prefix.len()];
-    if next != b'?' {
-        let together = format!("{}{}", prefix, next as char);
-        return min_instructions(barcode, together.as_str());
-    } else {
-        let mut min = -1;
-        for c in COLORS {
-            let together = format!("{}{}", prefix, c as char);
-            let result = min_instructions(barcode, together.as_str());
-            if result > -1 {
-                if min == -1 || result < min {
-                    min = result;
+fn find_instruction(barcode: &str, length: usize) -> Option<String> {
+    assert!(length <= barcode.len());
+    let mut instruction: String = barcode[0..length].to_string();
+    // println!("Verifying {}", instruction);
+    for (chunk_index, chunk) in barcode.as_bytes().chunks(length).enumerate() {
+        // println!("\tVerifying chunk {}", chunk_index);
+        for index in 0..length {
+            if index >= chunk.len() {
+                // we arrived at the end
+                // println!("At end, all good.");
+                return Some(instruction);
+            }
+            if chunk[index] != b'?' {
+                if instruction.as_bytes()[index] == b'?' {
+                    instruction.replace_range(
+                        index..index + 1,
+                        format!("{}", chunk[index] as char).as_str(),
+                    );
+                    // println!("Updating instruction to '{}'", instruction);
                 }
+                if instruction.as_bytes()[index] != chunk[index] {
+                    // println!("Mismatch at index {}", index);
+                    return None; // Mismatch
+                }
+            } else {
+                // println!("Barcode is '?' at this position, cannot say anything");
             }
         }
-        return min;
     }
+    Some(instruction)
 }
 
+fn find_minimum(barcode: &str) -> usize {
+    for length in 1..barcode.len() {
+        // println!("Checking instructions of length {}", length);
+        let result = find_instruction(&barcode, length);
+        if result.is_some() {
+            // println!("Found a working instruction: {}", result.unwrap());
+            return length;
+        }
+    }
+    return barcode.len();
+}
 fn main() {
     let contents = fs::read_to_string("input.txt").expect("Should have been able to read the file");
+
+    // Part 1:
     let mut sum = 0;
     for line in contents.lines() {
-        sum += min_instructions(line, "");
+        sum += find_minimum(line);
     }
-    println!("Total: {}", sum);
+    println!("Part 1, sum: {}", sum);
+
+    // Part 2:
+    let no_newlines = contents.replace("\n", "");
+    println!("Part 2, solution: {}", find_minimum(&no_newlines));
 }
